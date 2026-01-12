@@ -54,14 +54,6 @@ externalPort = 80
 localPort = 8000
 externalPort = 8000
 
-[[ports]]
-localPort = 35205
-externalPort = 3000
-
-[[ports]]
-localPort = 43455
-externalPort = 3001
-
 [deployment]
 deploymentTarget = "autoscale"
 run = ["bash", "-c", "python backend/server.py & cd frontend && npm run preview"]
