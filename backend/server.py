@@ -1112,6 +1112,10 @@ if __name__ == "__main__":
         except Exception as e:
             return JSONResponse(content={'error': str(e)}, status_code=401)
     
+    from starlette.staticfiles import StaticFiles
+    from starlette.responses import FileResponse
+    import os
+    
     # Get the HTTP app
     app = mcp.http_app()
     
@@ -1136,5 +1140,27 @@ if __name__ == "__main__":
         expose_headers=["mcp-session-id"],  # Expose custom MCP session header
     )
     
-    # Run server on port 8000
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    # Serve static frontend files in production
+    static_dir = os.path.join(os.path.dirname(__file__), '..', 'frontend', 'dist')
+    if os.path.exists(static_dir):
+        # Serve assets folder
+        assets_dir = os.path.join(static_dir, 'assets')
+        if os.path.exists(assets_dir):
+            app.mount("/assets", StaticFiles(directory=assets_dir), name="assets")
+        
+        # Fallback route for SPA - serve index.html for all non-API routes
+        async def serve_spa(request: Request):
+            index_path = os.path.join(static_dir, 'index.html')
+            if os.path.exists(index_path):
+                return FileResponse(index_path, headers={"Cache-Control": "no-cache"})
+            return JSONResponse({"error": "Frontend not built"}, status_code=404)
+        
+        # Add SPA fallback at the end (lowest priority)
+        from starlette.routing import Route as StarletteRoute
+        app.router.routes.append(StarletteRoute("/{path:path}", serve_spa, methods=["GET"]))
+        app.router.routes.append(StarletteRoute("/", serve_spa, methods=["GET"]))
+        print(f"Serving static files from: {static_dir}")
+    
+    # Run server on port 5000 (single port for everything)
+    port = int(os.environ.get("PORT", 5000))
+    uvicorn.run(app, host="0.0.0.0", port=port)

@@ -18,43 +18,23 @@ author = "agent"
 task = "workflow.run"
 args = "backend"
 
-[[workflows.workflow.tasks]]
-task = "workflow.run"
-args = "frontend"
-
 [[workflows.workflow]]
 name = "backend"
 author = "agent"
 
+[workflows.workflow.metadata]
+outputType = "webview"
+
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "cd backend && python server.py"
-waitForPort = 8000
-
-[workflows.workflow.metadata]
-outputType = "console"
-
-[[workflows.workflow]]
-name = "frontend"
-author = "agent"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "cd frontend && npm run dev"
 waitForPort = 5000
-
-[workflows.workflow.metadata]
-outputType = "webview"
 
 [[ports]]
 localPort = 5000
 externalPort = 80
 
-[[ports]]
-localPort = 8000
-externalPort = 8000
-
 [deployment]
 deploymentTarget = "autoscale"
-run = ["bash", "-c", "python backend/server.py & cd frontend && npm run preview"]
+run = ["python", "backend/server.py"]
 build = ["bash", "-c", "cd frontend && npm run build"]
