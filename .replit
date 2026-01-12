@@ -63,6 +63,6 @@ localPort = 43455
 externalPort = 3001
 
 [deployment]
-deploymentTarget = "vm"
+deploymentTarget = "autoscale"
 run = ["bash", "-c", "python backend/server.py & cd frontend && npm run preview"]
 build = ["bash", "-c", "cd frontend && npm run build"]

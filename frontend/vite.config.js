@@ -12,6 +12,11 @@ export default defineConfig({
       '/mcp': {
         target: 'http://localhost:8000',
         changeOrigin: true,
+        ws: true,
+      },
+      '/sse': {
+        target: 'http://localhost:8000',
+        changeOrigin: true,
       },
       '/auth': {
         target: 'http://localhost:8000',
@@ -24,6 +29,11 @@ export default defineConfig({
     port: 5000,
     proxy: {
       '/mcp': {
+        target: 'http://localhost:8000',
+        changeOrigin: true,
+        ws: true,
+      },
+      '/sse': {
         target: 'http://localhost:8000',
         changeOrigin: true,
       },
