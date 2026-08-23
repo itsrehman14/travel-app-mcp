@@ -25,6 +25,26 @@ mcp = FastMCP("Travel Booking API")
 # Initialize Google Sheets authentication service
 auth_service = SheetsAuthService(sheets_client)
 
+
+# ===== SHEET CELL COERCION =====
+# Sheet cells arrive as strings and may be blank or hand-edited into nonsense.
+# A single bad cell must never take down a whole listing.
+
+def _to_int(value, default: int = 0) -> int:
+    """Read a sheet cell as an int, falling back to default when unreadable."""
+    try:
+        return int(str(value).strip())
+    except (TypeError, ValueError):
+        return default
+
+
+def _to_float(value):
+    """Read a sheet cell as a float, or None when unreadable."""
+    try:
+        return float(str(value).strip())
+    except (TypeError, ValueError):
+        return None
+
 # ===== AUTHENTICATION TOOLS =====
 
 @mcp.tool()
@@ -184,22 +204,31 @@ def list_flights(origin_code: Optional[str] = None, destination_code: Optional[s
         if destination_code and flight_row.get('destination_code') != destination_code:
             continue
             
-        flight_date = datetime.fromisoformat(flight_row['departure_time']).date()
-        if target_date and flight_date != target_date:
+        # Skip rows the spreadsheet cannot supply cleanly rather than failing the call
+        base_price = _to_float(flight_row.get('base_price'))
+        if base_price is None:
+            continue
+        try:
+            departure_dt = datetime.fromisoformat(flight_row['departure_time'])
+            arrival_dt = datetime.fromisoformat(flight_row['arrival_time'])
+        except (KeyError, TypeError, ValueError):
+            continue
+
+        if target_date and departure_dt.date() != target_date:
             continue
         # Calculate available seats (assuming all bookings are economy/business, 100 seats each)
         economy_bookings = sum(
-            int(fb.get('passengers', 0)) 
+            _to_int(fb.get('passengers')) 
             for fb in flight_bookings 
             if fb.get('flight_id') == flight_row['id'] and fb.get('seat_class') == 'economy'
         )
         business_bookings = sum(
-            int(fb.get('passengers', 0)) 
+            _to_int(fb.get('passengers')) 
             for fb in flight_bookings 
             if fb.get('flight_id') == flight_row['id'] and fb.get('seat_class') == 'business'
         )
         # Simplified availability: 100 economy + 100 business = 200 total
-        available_seats = 200 - (economy_bookings + business_bookings)
+        available_seats = max(0, 200 - (economy_bookings + business_bookings))
         
         # Lookup airport and city info
         origin_airport = airports_by_code.get(flight_row['origin_code'])
@@ -209,12 +238,9 @@ def list_flights(origin_code: Optional[str] = None, destination_code: Optional[s
         dest_city = cities_by_id.get(dest_airport['city_id']) if dest_airport else None
         
         # Convert to typed model with human-readable names
-        # Parse datetimes and add UTC timezone for RFC3339 compliance
-        departure_dt = datetime.fromisoformat(flight_row['departure_time'])
+        # Add UTC timezone for RFC3339 compliance
         if departure_dt.tzinfo is None:
             departure_dt = departure_dt.replace(tzinfo=timezone.utc)
-        
-        arrival_dt = datetime.fromisoformat(flight_row['arrival_time'])
         if arrival_dt.tzinfo is None:
             arrival_dt = arrival_dt.replace(tzinfo=timezone.utc)
         
@@ -227,7 +253,7 @@ def list_flights(origin_code: Optional[str] = None, destination_code: Optional[s
             destination_code=flight_row['destination_code'],
             departure_time=departure_dt,
             arrival_time=arrival_dt,
-            base_price=float(flight_row['base_price']),
+            base_price=base_price,
             available_seats=available_seats,
             origin_airport_name=origin_airport.get('name', '') if origin_airport else '',
             origin_city_name=origin_city.get('name', '') if origin_city else '',
